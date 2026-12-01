@@ -15,6 +15,7 @@ import org.springframework.test.context.web.WebAppConfiguration;
 import com.greghaskins.spectrum.Spectrum;
 import com.greghaskins.spectrum.Variable;
 
+import fi.hel.allu.common.domain.types.ApplicationTagType;
 import fi.hel.allu.common.domain.types.ChargeBasisUnit;
 import fi.hel.allu.common.domain.types.StatusType;
 import fi.hel.allu.common.exception.NoSuchEntityException;
@@ -202,6 +203,44 @@ public class InvoiceDaoSpec extends SpeccyTestBase {
             final List<Invoice> invoices = invoiceDao.findPending();
             assertEquals(1, invoices.size());
             assertNotEquals(invoiceId, invoices.get(0).getId());
+          });
+        });
+        context("When application has a pending invoice", () -> {
+          beforeEach(() -> {
+            Invoice tmp = testInvoice();
+            tmp.setInvoicableTime(ZonedDateTime.now().minusDays(1));
+            tmp.setInvoiced(false);
+            invoiceDao.insert(appId.get(), tmp);
+          });
+
+          it("findPending returns the invoice when application has no tags", () -> {
+            final List<Invoice> invoices = invoiceDao.findPending();
+            assertEquals(1, invoices.size());
+          });
+
+          it("findPending excludes invoice when application has DATE_CHANGE tag", () -> {
+            applicationDao.addTag(appId.get(), testCommon.dummyTag(ApplicationTagType.DATE_CHANGE));
+            assertTrue(invoiceDao.findPending().isEmpty());
+          });
+
+          it("findPending excludes invoice when application has OTHER_CHANGES tag", () -> {
+            applicationDao.addTag(appId.get(), testCommon.dummyTag(ApplicationTagType.OTHER_CHANGES));
+            assertTrue(invoiceDao.findPending().isEmpty());
+          });
+
+          it("findPending excludes invoice when application has OPERATIONAL_CONDITION_REPORTED tag", () -> {
+            applicationDao.addTag(appId.get(), testCommon.dummyTag(ApplicationTagType.OPERATIONAL_CONDITION_REPORTED));
+            assertTrue(invoiceDao.findPending().isEmpty());
+          });
+
+          it("findPending excludes invoice when application has WORK_COMPLETED_REPORTED tag", () -> {
+            applicationDao.addTag(appId.get(), testCommon.dummyTag(ApplicationTagType.WORK_COMPLETED_REPORTED));
+            assertTrue(invoiceDao.findPending().isEmpty());
+          });
+
+          it("findPending excludes invoice when application has PAYMENT_BASIS_CORRECTION tag", () -> {
+            applicationDao.addTag(appId.get(), testCommon.dummyTag(ApplicationTagType.PAYMENT_BASIS_CORRECTION));
+            assertTrue(invoiceDao.findPending().isEmpty());
           });
         });
         context("When application is replaced find pending invoices", () -> {

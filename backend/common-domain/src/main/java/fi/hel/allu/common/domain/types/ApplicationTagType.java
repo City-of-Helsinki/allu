@@ -47,7 +47,9 @@ public enum ApplicationTagType {
   // Kartoitettava
   SURVEY_REQUIRED(true),
   // Muut muutokset
-  OTHER_CHANGES(true);
+  OTHER_CHANGES(true),
+  // Työ valmis ilmoitettu
+  WORK_COMPLETED_REPORTED(true);
 
   private final List<ApplicationTagType> replaces;
 

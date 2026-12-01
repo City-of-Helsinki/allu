@@ -41,7 +41,9 @@ export enum ApplicationTagType {
   // Kartoitettava
   SURVEY_REQUIRED = 'SURVEY_REQUIRED',
   // Muut muutokset
-  OTHER_CHANGES = 'OTHER_CHANGES'
+  OTHER_CHANGES = 'OTHER_CHANGES',
+  // Työ valmis ilmoitettu
+  WORK_COMPLETED_REPORTED = 'WORK_COMPLETED_REPORTED'
 }
 
 export const manuallyAddedTagTypes = [
@@ -53,7 +55,8 @@ export const manuallyAddedTagTypes = [
   ApplicationTagType.DECISION_NOT_SENT,
   ApplicationTagType.CONTRACT_REJECTED,
   ApplicationTagType.SURVEY_REQUIRED,
-  ApplicationTagType.OTHER_CHANGES
+  ApplicationTagType.OTHER_CHANGES,
+  ApplicationTagType.WORK_COMPLETED_REPORTED
 ];
 
 export const removableTagTypes = manuallyAddedTagTypes.concat([

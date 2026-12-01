@@ -24,7 +24,8 @@ WITH tunnisteet (en, fi) AS (
         ('CONTRACT_REJECTED', 'Sopimusta ei hyväksytty'),
         ('SURVEY_REQUIRED', 'Kartoitettava'),
         ('DATE_CHANGE', 'Aikamuutos'),
-        ('OTHER_CHANGES', 'Muut muutokset')
+        ('OTHER_CHANGES', 'Muut muutokset'),
+        ('WORK_COMPLETED_REPORTED', 'Työ valmis ilmoitettu')
 )
 INSERT INTO allureport.hakemustunniste (
   id,
