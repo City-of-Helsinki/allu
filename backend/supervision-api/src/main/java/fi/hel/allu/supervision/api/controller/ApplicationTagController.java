@@ -34,7 +34,8 @@ public class ApplicationTagController {
             ApplicationTagType.SURVEY_REQUIRED,
             ApplicationTagType.OTHER_CHANGES,
             ApplicationTagType.DECISION_NOT_SENT,
-            ApplicationTagType.CONTRACT_REJECTED
+            ApplicationTagType.CONTRACT_REJECTED,
+            ApplicationTagType.WORK_COMPLETED_REPORTED
     );
     private final ApplicationServiceComposer applicationServiceComposer;
 
@@ -57,6 +58,7 @@ public class ApplicationTagController {
                     + " <li>OTHER_CHANGES</li>"
                     + " <li>DECISION_NOT_SENT</li>"
                     + " <li>CONTRACT_REJECTED</li>"
+                    + " <li>WORK_COMPLETED_REPORTED</li>"
                     + "</ul>")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Tag added successfully",
@@ -82,6 +84,7 @@ public class ApplicationTagController {
                     + " <li>COMPENSATION_CLARIFICATION</li>"
                     + " <li>PAYMENT_BASIS_CORRECTION</li>"
                     + " <li>SURVEY_REQUIRED</li>"
+                    + " <li>WORK_COMPLETED_REPORTED</li>"
                     + "</ul>")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Tag removed successfully"),

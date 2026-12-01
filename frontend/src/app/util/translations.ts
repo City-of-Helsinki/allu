@@ -288,7 +288,8 @@ export const translations = {
         CONTRACT_REJECTED: 'Sopimusta ei hyväksytty',
         DATE_CHANGE: 'Aikamuutos',
         SURVEY_REQUIRED: 'Kartoitettava',
-        OTHER_CHANGES: 'Muut muutokset'
+        OTHER_CHANGES: 'Muut muutokset',
+        WORK_COMPLETED_REPORTED: 'Työ valmis ilmoitettu'
       },
       action: {
         PRELIMINARY_SUPERVISION_REQUESTED: 'Aloitusvalvontapyyntö',

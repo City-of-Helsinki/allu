@@ -139,6 +139,13 @@ public class InvoiceServiceSpec extends SpeccyTestBase {
           assertEquals(invoiceRecipient.getName(), foundInvoice.getInvoiceRecipient().getName());
           assertEquals(invoiceRecipient.getType(), foundInvoice.getInvoiceRecipient().getType());
         });
+        it("Passes through DAO-level tag exclusion (e.g. WORK_COMPLETED_REPORTED) unchanged", () -> {
+          // InvoiceService.findPending() delegates filtering entirely to InvoiceDao.findPending(); this verifies
+          // the passthrough still works when the DAO excludes a tagged application's invoice.
+          Mockito.when(invoiceDao.findPending()).thenReturn(Collections.emptyList());
+          List<Invoice> foundPendingInvoices = invoiceService.findPending();
+          assertTrue(foundPendingInvoices.isEmpty());
+        });
       });
 
       describe("Invoice change detection", () -> {

@@ -14,10 +14,12 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.querydsl.core.types.QBean;
+import com.querydsl.sql.SQLExpressions;
 import com.querydsl.sql.SQLQueryFactory;
 import com.querydsl.sql.dml.SQLInsertClause;
 
 import fi.hel.allu.QApplication;
+import fi.hel.allu.common.domain.types.ApplicationTagType;
 import fi.hel.allu.common.domain.types.StatusType;
 import fi.hel.allu.common.exception.NoSuchEntityException;
 import fi.hel.allu.model.domain.Invoice;
@@ -27,6 +29,7 @@ import fi.hel.allu.model.querydsl.ExcludingMapper.NullHandling;
 
 import static com.querydsl.core.types.Projections.bean;
 import static fi.hel.allu.QApplication.application;
+import static fi.hel.allu.QApplicationTag.applicationTag;
 import static fi.hel.allu.QInvoice.invoice;
 import static fi.hel.allu.QInvoiceRow.invoiceRow;
 
@@ -196,7 +199,17 @@ public class InvoiceDao {
         .where(invoice.invoicableTime.isNotNull(), invoice.invoicableTime.before(ZonedDateTime.now())
             .and(invoice.invoiced.ne(true))
             .and(invoice.sapIdPending.isFalse())
-            .and(application.status.notIn(StatusType.CANCELLED, StatusType.REPLACED)))
+            .and(application.status.notIn(StatusType.CANCELLED, StatusType.REPLACED))
+            .and(SQLExpressions.select(applicationTag.id)
+                .from(applicationTag)
+                .where(applicationTag.applicationId.eq(application.id)
+                    .and(applicationTag.type.in(
+                        ApplicationTagType.DATE_CHANGE,
+                        ApplicationTagType.OTHER_CHANGES,
+                        ApplicationTagType.OPERATIONAL_CONDITION_REPORTED,
+                        ApplicationTagType.WORK_COMPLETED_REPORTED,
+                        ApplicationTagType.PAYMENT_BASIS_CORRECTION)))
+                .notExists()))
         .fetch().stream()
         .map(id -> find(id)).filter(Optional::isPresent).map(Optional::get)
           .filter(i -> isNotReplaced(i.getApplicationId()))
