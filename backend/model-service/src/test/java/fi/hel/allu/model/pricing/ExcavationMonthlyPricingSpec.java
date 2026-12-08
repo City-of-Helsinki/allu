@@ -9,7 +9,6 @@ import static org.mockito.ArgumentMatchers.eq;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -29,6 +28,7 @@ import fi.hel.allu.model.domain.ChargeBasisEntry;
 import fi.hel.allu.model.domain.ExcavationAnnouncement;
 import fi.hel.allu.model.domain.InvoicingPeriod;
 import fi.hel.allu.model.domain.PricingKey;
+import fi.hel.allu.model.service.ExcavationMonthlyPeriodCalculator;
 import fi.hel.allu.model.service.WinterTimeService;
 
 /**
@@ -40,6 +40,8 @@ public class ExcavationMonthlyPricingSpec extends LocationBasedPricing {
   private static final int HANDLING_FEE_FIRST_PART = 24000;
   private static final int HANDLING_FEE_SECOND_PART = 16000;
   private static final int DAILY_FEE = 1000;
+  private static final AnnualTimePeriod WINTER_TIME =
+      new AnnualTimePeriod(LocalDate.of(2026, 12, 1), LocalDate.of(2027, 5, 14));
 
   WinterTimeService winterTimeService;
   PricingExplanator pricingExplanator;
@@ -54,8 +56,7 @@ public class ExcavationMonthlyPricingSpec extends LocationBasedPricing {
         winterTimeService = Mockito.mock(WinterTimeService.class);
         pricingExplanator = Mockito.mock(PricingExplanator.class);
         pricingDao = Mockito.mock(PricingDao.class);
-        Mockito.when(winterTimeService.getWinterTime())
-            .thenReturn(new AnnualTimePeriod(LocalDate.of(2026, 12, 1), LocalDate.of(2027, 5, 14)));
+        Mockito.when(winterTimeService.getWinterTime()).thenReturn(WINTER_TIME);
         Mockito.when(pricingDao.findValue(eq(ApplicationType.EXCAVATION_ANNOUNCEMENT),
             eq(PricingKey.HANDLING_FEE_LT_6_MONTHS), any())).thenReturn(HANDLING_FEE_FIRST_PART);
         Mockito.when(pricingDao.findValue(eq(ApplicationType.EXCAVATION_ANNOUNCEMENT),
@@ -140,9 +141,11 @@ public class ExcavationMonthlyPricingSpec extends LocationBasedPricing {
           List<ChargeBasisEntry> workFinished = areaFeeEntries().stream()
               .filter(e -> e.getTag().startsWith("EADFADD#"))
               .collect(Collectors.toList());
-          // February remainder plus March, April, May and June
-          assertEquals(5, workFinished.size());
-          assertEquals("Alueenkäyttömaksu (3.2.2027-28.2.2027)", workFinished.get(0).getText());
+          // Work finished area usage fee resumes after winter time ends (15.5.2027); the winter gap
+          // and the dedicated additional-fee period (1.5.-14.5.2027) carry no area usage fee.
+          assertEquals(2, workFinished.size());
+          assertEquals("Alueenkäyttömaksu (15.5.2027-31.5.2027)", workFinished.get(0).getText());
+          assertEquals("Alueenkäyttömaksu (1.6.2027-6.6.2027)", workFinished.get(1).getText());
         });
 
         it("assigns area fees only to periods of the matching phase", () -> {
@@ -156,6 +159,12 @@ public class ExcavationMonthlyPricingSpec extends LocationBasedPricing {
         it("charges the second handling fee part on the period containing the six month date", () -> {
           ChargeBasisEntry additional = entryByTag("EAHFADD");
           assertEquals(periodContaining("2027-05-11").getId(), additional.getInvoicingPeriodId());
+        });
+
+        it("charges no area usage fee against the dedicated additional-fee period", () -> {
+          InvoicingPeriod dedicated = periodContaining("2027-05-11");
+          assertTrue(areaFeeEntries().stream()
+              .noneMatch(e -> dedicated.getId().equals(e.getInvoicingPeriodId())));
         });
       });
 
@@ -245,21 +254,20 @@ public class ExcavationMonthlyPricingSpec extends LocationBasedPricing {
   }
 
   /**
-   * Builds dated monthly periods the same way {@code ExcavationMonthlyPeriodCalculator} does:
-   * operational condition up to the operational condition date, and work finished from the day
-   * after it, split at calendar month boundaries.
+   * Builds dated monthly periods the same way {@code ExcavationMonthlyPeriodCalculator} does: for
+   * work without an operational condition date, plain calendar-month FINISHED periods; for winter
+   * work, delegates to the real calculator so the gap and dedicated additional-fee period are
+   * reproduced exactly as they would be persisted in production.
    */
   private List<InvoicingPeriod> buildPeriods(String start, String end, String operationalCondition) {
-    List<InvoicingPeriod> result = new ArrayList<>();
-    int id = 1;
     if (operationalCondition == null) {
-      result.addAll(months(start, end, StatusType.FINISHED, id));
-    } else {
-      List<InvoicingPeriod> operational = months(start, operationalCondition, StatusType.OPERATIONAL_CONDITION, id);
-      result.addAll(operational);
-      id += operational.size();
-      LocalDate afterOperational = LocalDate.parse(operationalCondition).plusDays(1);
-      result.addAll(months(afterOperational.toString(), end, StatusType.FINISHED, id));
+      return months(start, end, StatusType.FINISHED, 1);
+    }
+    List<InvoicingPeriod> result = ExcavationMonthlyPeriodCalculator.calculateForExcavation(
+        1, date(start), date(end), date(operationalCondition), WINTER_TIME, false);
+    int id = 1;
+    for (InvoicingPeriod period : result) {
+      period.setId(id++);
     }
     return result;
   }
