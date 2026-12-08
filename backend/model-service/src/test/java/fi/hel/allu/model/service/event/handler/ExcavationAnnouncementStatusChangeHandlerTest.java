@@ -276,6 +276,33 @@ public class ExcavationAnnouncementStatusChangeHandlerTest {
     verify(invoicingPeriodService).updatePeriodEndDate(eq(LAST_WORK_FINISHED_PERIOD_ID), eq(workFinished));
   }
 
+  @Test
+  public void onFinishedShouldReleaseDedicatedAdditionalFeePeriodWhenNoRealWorkFinishedPeriodExists() {
+    // Example: Work finishes exactly at winter time end (14.5.2027), so no real FINISHED area
+    // usage fee period exists -- the only open FINISHED-status period is the dedicated six-month
+    // additional-fee period (1.3.-31.3.2027).
+    ZonedDateTime workFinished = LocalDate.parse("2027-05-14").atStartOfDay(TimeUtil.HelsinkiZoneId);
+    extension.setWorkFinished(workFinished);
+    InvoicingPeriod dedicatedAdditionalFeePeriod = datedPeriod(LAST_WORK_FINISHED_PERIOD_ID, "2027-03-01",
+        "2027-03-31", StatusType.FINISHED);
+    when(invoicingPeriodService.findLastOpenPeriodForStatus(application.getId(), StatusType.FINISHED))
+        .thenReturn(Optional.of(dedicatedAdditionalFeePeriod));
+
+    statusChangeHandler.handleStatusChange(
+        new ApplicationStatusChangeEvent(this, application, StatusType.FINISHED, USER_ID));
+
+    // End date moved to the reported work finished date, since it differs from the period's own end
+    verify(invoicingPeriodService).updatePeriodEndDate(eq(LAST_WORK_FINISHED_PERIOD_ID), eq(workFinished));
+    // Invoiced/locked exactly once, with no duplicate invoicing
+    verify(invoiceService, times(1)).lockInvoicesOfPeriod(LAST_WORK_FINISHED_PERIOD_ID);
+    verify(invoiceService, times(1)).setInvoicableTimeForPeriod(eq(LAST_WORK_FINISHED_PERIOD_ID),
+        any(ZonedDateTime.class));
+    verify(invoicingPeriodService).closeInvoicingPeriod(LAST_WORK_FINISHED_PERIOD_ID);
+    // No fallback to the legacy, non-monthly invoicing path
+    verify(invoiceService, never()).lockInvoices(anyInt());
+    verify(invoiceService, never()).setInvoicableTime(anyInt(), any(ZonedDateTime.class));
+  }
+
   /**
    * Makes the service report dated monthly periods, so the handler takes the monthly path.
    */
