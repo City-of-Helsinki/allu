@@ -30,8 +30,8 @@ public class DateReportingController {
   }
 
   @PutMapping(value = "/{id}/customerworkfinished")
-  public ResponseEntity<Application> reportCustomerWorkFinished(@PathVariable Integer id, @RequestBody ApplicationDateReport dateReport) {
-   return ResponseEntity.ok(applicationService.setCustomerWorkFinishedDates(id, dateReport));
+  public ResponseEntity<Application> reportCustomerWorkFinished(@PathVariable Integer id, @RequestParam Integer userId, @RequestBody ApplicationDateReport dateReport) {
+   return ResponseEntity.ok(applicationService.setCustomerWorkFinishedDates(id, userId, dateReport));
   }
 
   @PutMapping(value = "/{id}/customervalidity")

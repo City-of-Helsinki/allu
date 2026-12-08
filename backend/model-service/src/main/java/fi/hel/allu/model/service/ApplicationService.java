@@ -641,7 +641,9 @@ public class ApplicationService {
    * Sets excavation announcement work finished date reported by customer
    */
   @Transactional
-  public Application setCustomerWorkFinishedDates(Integer id, ApplicationDateReport dateReport) {
+  public Application setCustomerWorkFinishedDates(Integer id, Integer userId, ApplicationDateReport dateReport) {
+    applicationDao.addTag(id,
+      new ApplicationTag(userId, ApplicationTagType.WORK_COMPLETED_REPORTED, ZonedDateTime.now()));
     return applicationDao.setCustomerWorkFinishedDates(id, dateReport);
   }
 
