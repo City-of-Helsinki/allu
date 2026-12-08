@@ -45,7 +45,7 @@
               <li *ngFor="let entry of entriesForPeriod(period.id) | async; let i=index; trackBy: trackById" class="charge-basis-entry-container">
                 <charge-basis-entry
                   [entry]="entry"
-                  [changesAllowed]="changesAllowed"
+                  [changesAllowed]="changesAllowedForPeriod(period)"
                   (edit)="editEntry($event)"
                   (remove)="removeEntry(entry.id)"
                   (invoicableChange)="setInvoicable(entry.id, $event)"></charge-basis-entry>

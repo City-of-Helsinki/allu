@@ -92,6 +92,10 @@ export class ChargeBasisComponent implements OnInit, OnDestroy {
     );
   }
 
+  changesAllowedForPeriod(period: InvoicingPeriod): boolean {
+    return this.changesAllowed && !period.invoiced;
+  }
+
   private onApplicationChange(app: Application): void {
     this.calculatedPrice = app.calculatedPrice;
     this.showPeriodSelect = app.type === ApplicationType.AREA_RENTAL;
