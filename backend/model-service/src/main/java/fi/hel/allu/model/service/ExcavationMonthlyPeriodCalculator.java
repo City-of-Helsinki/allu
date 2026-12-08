@@ -113,9 +113,10 @@ public final class ExcavationMonthlyPeriodCalculator {
       areaUsageFeePeriods.addAll(calculateDates(applicationId, startDate, operationalConditionEnd,
           StatusType.OPERATIONAL_CONDITION));
 
-      // Work finished phase starts on the day after the operational condition phase ends so that
-      // the rest of that month is charged as work finished time
-      LocalDate workFinishedStart = maxDate(operationalConditionEnd.plusDays(1), startDate);
+      // Work finished phase starts on the day after winter time ends (or the day after the
+      // operational condition date when that date is in summer), leaving an uncharged gap when the
+      // operational condition date falls within winter time.
+      LocalDate workFinishedStart = maxDate(getWorkFinishedStartDate(winterTimeOperation, winterTime), startDate);
       areaUsageFeePeriods.addAll(calculateDates(applicationId, workFinishedStart, chargeEndDate, StatusType.FINISHED));
     }
     areaUsageFeePeriods.sort(Comparator.comparing(InvoicingPeriod::getStartTime));
@@ -194,6 +195,24 @@ public final class ExcavationMonthlyPeriodCalculator {
   }
 
   /**
+   * Returns the first day of the work finished phase.
+   *
+   * <p>If the operational condition date falls within the winter annual period, the work finished
+   * phase starts the day after winter time ends, leaving the days between the operational condition
+   * date and winter time end uncharged. Otherwise it starts the day after the operational condition
+   * date.</p>
+   */
+  public static ZonedDateTime getWorkFinishedStart(ZonedDateTime start, ZonedDateTime winterTimeOperation,
+      AnnualTimePeriod winterTime) {
+    if (winterTimeOperation == null) {
+      return null;
+    }
+    ZonedDateTime workFinishedStart =
+        getWorkFinishedStartDate(winterTimeOperation, winterTime).atStartOfDay(TimeUtil.HelsinkiZoneId);
+    return toDate(workFinishedStart).isBefore(toDate(start)) ? start : workFinishedStart;
+  }
+
+  /**
    * Returns the period containing the date six months after the application start, if the work
    * lasts at least six months and a period contains that date.
    */
@@ -249,33 +268,32 @@ public final class ExcavationMonthlyPeriodCalculator {
     LocalDate periodStart = maxDate(monthStart, start);
     LocalDate periodEnd = minDate(YearMonth.from(sixMonthsDate).atEndOfMonth(), end);
 
-    for (InvoicingPeriod period : areaUsageFeePeriods) {
-      LocalDate otherStart = toDate(period.getStartTime());
-      LocalDate otherEnd = toDate(period.getEndTime());
-      if (otherEnd.isBefore(periodStart) || otherStart.isAfter(periodEnd)) {
-        continue;
-      }
-      // Overlapping period: keep the part of the month after the other period
-      if (!otherEnd.isBefore(periodStart)) {
-        periodStart = maxDate(periodStart, otherEnd.plusDays(1));
-      }
+    // Nearest preceding period: the latest end date among periods that end at or after
+    // periodStart but before the six month date; the candidate window starts right after it.
+    final LocalDate currentPeriodStart = periodStart;
+    Optional<LocalDate> precedingEnd = areaUsageFeePeriods.stream()
+        .map(period -> toDate(period.getEndTime()))
+        .filter(otherEnd -> !otherEnd.isBefore(currentPeriodStart) && otherEnd.isBefore(sixMonthsDate))
+        .max(Comparator.naturalOrder());
+    if (precedingEnd.isPresent()) {
+      periodStart = precedingEnd.get().plusDays(1);
     }
-    for (InvoicingPeriod period : areaUsageFeePeriods) {
-      LocalDate otherStart = toDate(period.getStartTime());
-      LocalDate otherEnd = toDate(period.getEndTime());
-      if (otherEnd.isBefore(periodStart) || otherStart.isAfter(periodEnd)) {
-        continue;
-      }
-      if (!otherStart.isAfter(periodEnd)) {
-        periodEnd = minDate(periodEnd, otherStart.minusDays(1));
-      }
+
+    // Nearest following period: the earliest start date among periods that start after the six
+    // month date but at or before periodEnd; the candidate window ends right before it.
+    final LocalDate currentPeriodEnd = periodEnd;
+    Optional<LocalDate> followingStart = areaUsageFeePeriods.stream()
+        .map(period -> toDate(period.getStartTime()))
+        .filter(otherStart -> otherStart.isAfter(sixMonthsDate) && !otherStart.isAfter(currentPeriodEnd))
+        .min(Comparator.naturalOrder());
+    if (followingStart.isPresent()) {
+      periodEnd = followingStart.get().minusDays(1);
     }
 
     if (periodEnd.isBefore(periodStart) || sixMonthsDate.isBefore(periodStart) || sixMonthsDate.isAfter(periodEnd)) {
       return Optional.empty();
     }
-    return Optional.of(createPeriod(applicationId, periodStart, periodEnd,
-        getStatusForPeriod(areaUsageFeePeriods, periodStart)));
+    return Optional.of(createPeriod(applicationId, periodStart, periodEnd, StatusType.FINISHED));
   }
 
   private static List<InvoicingPeriod> handlingFeePeriods(Integer applicationId, LocalDate start,
@@ -308,14 +326,6 @@ public final class ExcavationMonthlyPeriodCalculator {
   private static boolean overlaps(InvoicingPeriod first, InvoicingPeriod second) {
     return !toDate(first.getEndTime()).isBefore(toDate(second.getStartTime()))
         && !toDate(second.getEndTime()).isBefore(toDate(first.getStartTime()));
-  }
-
-  private static StatusType getStatusForPeriod(List<InvoicingPeriod> periods, LocalDate date) {
-    return periods.stream()
-        .filter(period -> period.getStartTime() != null && !toDate(period.getStartTime()).isAfter(date))
-        .max(Comparator.comparing(InvoicingPeriod::getStartTime))
-        .map(InvoicingPeriod::getInvoicableStatus)
-        .orElse(StatusType.FINISHED);
   }
 
   private static List<InvoicingPeriod> calculateDates(Integer applicationId, LocalDate start,

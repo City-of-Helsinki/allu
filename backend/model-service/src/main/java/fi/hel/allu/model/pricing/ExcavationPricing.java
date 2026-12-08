@@ -339,8 +339,10 @@ public class ExcavationPricing extends Pricing {
    *
    * <p>These follow the same rules as the invoicing period calculation: the operational condition
    * phase ends on the operational condition date (or the day before winter time start when the date
-   * is in summer), and the work finished phase starts on the following day so that no days are left
-   * without a charge.</p>
+   * is in summer), and the work finished phase starts the day after winter time ends when the
+   * operational condition date falls within the winter annual period, leaving the days in between
+   * uncharged. Otherwise the work finished phase starts the day after the operational condition
+   * date.</p>
    */
   private void addMonthlyPhaseSpans(List<PricedPeriod> result) {
     ZonedDateTime end = getEndTimeForApplication();
@@ -358,7 +360,9 @@ public class ExcavationPricing extends Pricing {
     result.add(new PricedPeriod(TimeUtil.homeTime(application.getStartTime()), operationalConditionEnd,
         getFirstOpenPeriodId()));
 
-    ZonedDateTime workFinishedStart = operationalConditionEnd.plusDays(1);
+    ZonedDateTime workFinishedStart = TimeUtil.homeTime(
+        ExcavationMonthlyPeriodCalculator.getWorkFinishedStart(application.getStartTime(), winterTimeOperation,
+            winterTime));
     if (!workFinishedStart.isAfter(end)) {
       result.add(new PricedPeriod(workFinishedStart, end, getWorkFinishedPeriodId()));
     }
