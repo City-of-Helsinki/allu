@@ -1557,7 +1557,7 @@ public class ApplicationProperties {
   }
 
   public String getCustomerWorkFinishedUrl() {
-    return getModelServiceUrl("/applications/{id}/customerworkfinished");
+    return getModelServiceUrl("/applications/{id}/customerworkfinished?userId={userId}");
   }
 
   public String getCustomerLocationValidityUrl() {
