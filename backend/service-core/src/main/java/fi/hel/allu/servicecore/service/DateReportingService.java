@@ -92,6 +92,7 @@ public class DateReportingService {
     final ApplicationJson newApplicationJson = applicationJsonService.getFullyPopulatedApplication(newApplication);
 
     applicationHistoryService.addFieldChanges(id, oldApplicationJson, newApplicationJson);
+    applicationServiceComposer.updateTags(id, newApplicationJson.getApplicationTags());
     return newApplicationJson;
   }
 

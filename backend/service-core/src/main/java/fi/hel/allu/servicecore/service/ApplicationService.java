@@ -542,9 +542,10 @@ public class ApplicationService {
   }
 
   public Application setCustomerWorkFinishedDates(Integer id, ApplicationDateReport dateReport) {
+    UserJson currentUser = userService.getCurrentUser();
     ResponseEntity<Application> responseEntity = restTemplate.exchange(
         applicationProperties.getCustomerWorkFinishedUrl(),
-        HttpMethod.PUT, new HttpEntity<>(dateReport), Application.class, id);
+        HttpMethod.PUT, new HttpEntity<>(dateReport), Application.class, id, currentUser.getId());
     return responseEntity.getBody();
   }
 
