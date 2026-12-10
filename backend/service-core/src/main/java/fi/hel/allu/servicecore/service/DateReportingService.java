@@ -39,6 +39,7 @@ public class DateReportingService {
   private final InvoicingPeriodService invoicingPeriodService;
   private final ApplicationEventDispatcher applicationEventDispatcher;
   private final UserService userService;
+  private final SearchService searchService;
 
   public DateReportingService(
     ApplicationService applicationService,
@@ -49,7 +50,8 @@ public class DateReportingService {
     ApplicationHistoryService applicationHistoryService,
     InvoicingPeriodService invoicingPeriodService,
     ApplicationEventDispatcher applicationEventDispatcher,
-    UserService userService) {
+    UserService userService,
+    SearchService searchService) {
     this.applicationService = applicationService;
     this.applicationJsonService = applicationJsonService;
     this.supervisionTaskService = supervisionTaskService;
@@ -59,6 +61,7 @@ public class DateReportingService {
     this.invoicingPeriodService = invoicingPeriodService;
     this.applicationEventDispatcher = applicationEventDispatcher;
     this.userService = userService;
+    this.searchService = searchService;
   }
 
   public ApplicationJson reportCustomerOperationalCondition(Integer id, ApplicationDateReport dateReport) {
@@ -92,7 +95,7 @@ public class DateReportingService {
     final ApplicationJson newApplicationJson = applicationJsonService.getFullyPopulatedApplication(newApplication);
 
     applicationHistoryService.addFieldChanges(id, oldApplicationJson, newApplicationJson);
-    applicationServiceComposer.updateTags(id, newApplicationJson.getApplicationTags());
+    searchService.updateTags(id, newApplicationJson.getApplicationTags());
     return newApplicationJson;
   }
 
