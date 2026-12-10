@@ -140,8 +140,10 @@ public class SupervisionTaskApprovalService {
       List<ChargeBasisEntry> chargeBasisEntries = chargeBasisService.getUnlockedAndInvoicableChargeBasis(applicationId);
       ApplicationJson applicationJson = applicationServiceComposer.changeStatus(applicationId, newStatus);
       approvalDocumentService.createFinalApprovalDocument(origApplicationJson, applicationJson, chargeBasisEntries);
+      applicationServiceComposer.removeTag(applicationId, ApplicationTagType.OPERATIONAL_CONDITION_REPORTED);
       if (newStatus == StatusType.FINISHED) {
         applicationEventPublisher.publishEvent(new ApplicationArchiveEvent(applicationId));
+        applicationServiceComposer.removeTag(applicationId, ApplicationTagType.WORK_COMPLETED_REPORTED);
       }
     }
   }

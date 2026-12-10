@@ -1,5 +1,6 @@
 package fi.hel.allu.ui.controller;
 
+import fi.hel.allu.common.domain.types.ApplicationTagType;
 import fi.hel.allu.common.domain.types.StatusType;
 import fi.hel.allu.model.domain.ChargeBasisEntry;
 import fi.hel.allu.servicecore.domain.ApplicationJson;
@@ -116,6 +117,7 @@ public class ApplicationStatusController {
   public ResponseEntity<ApplicationJson> changeStatusToOperationalCondition(@PathVariable int id) {
     ApplicationJson origApplicationJson = applicationServiceComposer.findApplicationById(id);
     List<ChargeBasisEntry> chargeBasisEntries = chargeBasisService.getUnlockedAndInvoicableChargeBasis(id);
+    applicationServiceComposer.removeTag(id, ApplicationTagType.OPERATIONAL_CONDITION_REPORTED);
     ApplicationJson applicationJson = applicationServiceComposer.changeStatus(id, StatusType.OPERATIONAL_CONDITION);
     approvalDocumentService.createFinalApprovalDocument(origApplicationJson, applicationJson, chargeBasisEntries);
     return ResponseEntity.ok(applicationJson);
@@ -134,6 +136,8 @@ public class ApplicationStatusController {
   public ResponseEntity<ApplicationJson> changeStatusToFinished(@PathVariable int id) {
     ApplicationJson origApplicationJson = applicationServiceComposer.findApplicationById(id);
     List<ChargeBasisEntry> chargeBasisEntries = chargeBasisService.getUnlockedAndInvoicableChargeBasis(id);
+    applicationServiceComposer.removeTag(id, ApplicationTagType.OPERATIONAL_CONDITION_REPORTED);
+    applicationServiceComposer.removeTag(id, ApplicationTagType.WORK_COMPLETED_REPORTED);
     ApplicationJson applicationJson = applicationServiceComposer.changeStatus(id, StatusType.FINISHED);
     approvalDocumentService.createFinalApprovalDocument(origApplicationJson, applicationJson, chargeBasisEntries);
     applicationEventPublisher.publishEvent(new ApplicationArchiveEvent(id));
