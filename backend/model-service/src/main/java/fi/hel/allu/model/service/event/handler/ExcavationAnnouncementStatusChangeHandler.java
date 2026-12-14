@@ -67,6 +67,12 @@ public class ExcavationAnnouncementStatusChangeHandler extends ApplicationStatus
     }
     removeTag(application.getId(), ApplicationTagType.PRELIMINARY_SUPERVISION_DONE);
     removeTag(application.getId(), ApplicationTagType.SUPERVISION_DONE);
+    // Lock invoicing of periods having period end date. These cannot be changed
+    // after decision because invoices are sent before work is finished
+    invoicingPeriodService.findOpenPeriodsForApplicationId(application.getId())
+      .stream()
+      .filter(p -> p.getEndTime() != null)
+      .forEach(p -> finishInvoicingForPeriod(application, p.getId()));
   }
 
   private void setExcavationAnnouncementInvoicable(Application application, ZonedDateTime invoicableTime) {
