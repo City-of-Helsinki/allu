@@ -107,7 +107,7 @@ public class ExcavationPricing extends Pricing {
       HANDLING_FEE_TEXT,
       firstPartFee,
       List.of(HANDLING_FEE_LT_6_MONTHS_TEXT),
-      getFirstOpenPeriodId()
+      getFirstPeriodId()
     );
     setPriceInCents(firstPartFee);
 
@@ -164,6 +164,14 @@ public class ExcavationPricing extends Pricing {
   private Integer getFirstOpenPeriodId() {
     return invoicingPeriods.stream()
       .filter(p -> !p.isClosed()).sorted()
+      .findFirst()
+      .map(InvoicingPeriod::getId)
+      .orElse(null);
+  }
+
+  private Integer getFirstPeriodId() {
+    return invoicingPeriods.stream()
+      .sorted()
       .findFirst()
       .map(InvoicingPeriod::getId)
       .orElse(null);
