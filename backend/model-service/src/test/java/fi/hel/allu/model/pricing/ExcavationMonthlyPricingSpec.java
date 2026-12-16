@@ -197,7 +197,7 @@ public class ExcavationMonthlyPricingSpec extends LocationBasedPricing {
           assertEquals(HANDLING_FEE_SECOND_PART, entryByTag("EAHFADD").getNetPrice());
         });
 
-        it("assigns first handling free to first period even if closed", () -> {
+        it("assigns first handling fee to first period even if closed", () -> {
           periods.get(0).setClosed(true);
           exc = new ExcavationPricing(app, winterTimeService, pricingExplanator, pricingDao, periods);
           exc.getChargeBasisEntries().forEach(e -> {
