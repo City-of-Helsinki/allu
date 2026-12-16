@@ -268,8 +268,24 @@ public class ChargeBasisEntry {
     return true;
   }
 
+  private static final Pattern AREA_RENTAL_APP_ID_VERSION = Pattern.compile("(AL\\d{7})-\\d+");
+
+  /**
+   * Strips the Area Rental version suffix (e.g. {@code -1}) appended to the applicationId when it is
+   * embedded in descriptive text, so that content otherwise identical across a replacement's generations
+   * still matches. Non-Area-Rental values are returned unchanged.
+   */
+  private static String stripAreaRentalVersionSuffix(String value) {
+    return value == null ? null : AREA_RENTAL_APP_ID_VERSION.matcher(value).replaceAll("$1");
+  }
+
+  private static String[] stripAreaRentalVersionSuffix(String[] values) {
+    return values == null ? null :
+        Arrays.stream(values).map(ChargeBasisEntry::stripAreaRentalVersionSuffix).toArray(String[]::new);
+  }
+
   public boolean equalDescriptiveContent(ChargeBasisEntry other) {
-    if (!Arrays.equals(explanation, other.explanation))
+    if (!Arrays.equals(stripAreaRentalVersionSuffix(explanation), stripAreaRentalVersionSuffix(other.explanation)))
       return false;
     if (manuallySet != other.manuallySet)
       return false;
@@ -285,12 +301,11 @@ public class ChargeBasisEntry {
       return false;
     if (unitPrice != other.unitPrice)
       return false;
-    if (text == null) {
-      if (other.text != null)
-        return false;
-    } else if (!text.equals(other.text))
-      return false;
-    return true;
+    String thisText = stripAreaRentalVersionSuffix(text);
+    String otherText = stripAreaRentalVersionSuffix(other.text);
+    if (thisText == null) {
+      return otherText == null;
+    } else return thisText.equals(otherText);
   }
 
   /**
