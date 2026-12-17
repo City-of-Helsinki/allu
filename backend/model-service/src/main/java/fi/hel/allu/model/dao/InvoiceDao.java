@@ -199,7 +199,7 @@ public class InvoiceDao {
         .where(invoice.invoicableTime.isNotNull(), invoice.invoicableTime.before(ZonedDateTime.now())
             .and(invoice.invoiced.ne(true))
             .and(invoice.sapIdPending.isFalse())
-            .and(application.status.notIn(StatusType.CANCELLED, StatusType.REPLACED))
+            .and(application.status.notIn(StatusType.CANCELLED, StatusType.REPLACED, StatusType.DECISIONMAKING))
             .and(SQLExpressions.select(applicationTag.id)
                 .from(applicationTag)
                 .where(applicationTag.applicationId.eq(application.id)
