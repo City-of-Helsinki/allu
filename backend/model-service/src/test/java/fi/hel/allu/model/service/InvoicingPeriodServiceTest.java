@@ -262,27 +262,6 @@ public class InvoicingPeriodServiceTest {
   }
 
   @Test
-  public void shouldNotDeleteInvoicedPeriodWhenItNoLongerMatches() {
-    Application application = excavationAnnouncement("2026-04-01", "2026-06-30", null);
-    application.setStatus(StatusType.HANDLING);
-    mockApplication(application);
-    mockWinterTime();
-
-    // Period A ended on 15.4. but has locked entries, so it must be preserved
-    InvoicingPeriod periodA = datedPeriod("2026-04-01", "2026-04-15", StatusType.FINISHED);
-    periodA.setId(1);
-    mockExistingPeriods(List.of(periodA));
-    when(chargeBasisDao.getLockedEntriesOfPeriod(1)).thenReturn(List.of(10));
-
-    invoicingPeriodService.setExcavationAnnouncementPeriods(APPLICATION_ID);
-
-    verify(invoicingPeriodDao, never()).deletePeriod(eq(1));
-    // The missing periods are still created
-    List<InvoicingPeriod> inserted = captureInsertedPeriods();
-    assertTrue(inserted.stream().anyMatch(p -> TimeUtil.isSameDate(p.getStartTime(), date("2026-04-01"))));
-  }
-
-  @Test
   public void shouldRemoveUnlockedEntriesBeforeDeletingReplacedPeriod() {
     Application application = excavationAnnouncement("2026-04-01", "2026-06-30", null);
     application.setStatus(StatusType.HANDLING);

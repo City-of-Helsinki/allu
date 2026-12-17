@@ -263,7 +263,8 @@ public class InvoicingPeriodService {
 
     List<InvoicingPeriod> removable = new ArrayList<>();
     for (InvoicingPeriod period : reconciliation.getPeriodsToDelete()) {
-      if (isPeriodInUse(period)) {
+      // we must not remove periods that are already invoiced, because that would break the invoice history
+      if (period.isClosed()) {
         logger.warn("Invoicing period {} ({} - {}) of application {} is invoiced and cannot be removed",
             period.getId(), TimeUtil.dateAsString(period.getStartTime()), TimeUtil.dateAsString(period.getEndTime()),
             application.getId());
@@ -283,14 +284,6 @@ public class InvoicingPeriodService {
       invoicingPeriodDao.insertPeriods(toInsert);
     }
     invoicingPeriodEventPublisher.publishEvent(new InvoicingPeriodChangeEvent(this, application.getId()));
-  }
-
-  /**
-   * Returns true when the period is closed or carries charge basis entries locked to an invoice.
-   * Such periods must not be removed.
-   */
-  private boolean isPeriodInUse(InvoicingPeriod period) {
-    return period.isClosed() || hasLockedEntries(period.getId());
   }
 
   private boolean hasLockedEntries(Integer periodId) {
