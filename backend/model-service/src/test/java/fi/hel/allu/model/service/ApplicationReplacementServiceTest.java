@@ -153,6 +153,30 @@ public class ApplicationReplacementServiceTest {
   }
 
   @Test
+  public void shouldCopyLocationsWithRealisticCoordinatesExactly() {
+    // Uses realistic large-magnitude EPSG:3879 coordinates (as seen in production data) to
+    // reproduce floating-point drift that PostGIS geometry recompute (ST_MakeValid /
+    // ST_RemoveRepeatedPoints / ST_Area) introduces on the 7th significant digit. A copied
+    // location's area/geometry must match the predecessor's exactly, not just approximately.
+    // EVENT applications allow only one location, so the existing location from @Before setup
+    // is updated in place rather than adding a second one.
+    Location location = locationDao.findByApplicationId(originalApplication.getId()).get(0);
+    location.setGeometry(geometrycollection(3879, polygon(ring(
+        c(25497297.8729693, 6672550.105803259),
+        c(25497297.97460601, 6672688.037686459),
+        c(25497354.10370973, 6672687.996756359),
+        c(25497354.00418418, 6672550.064872091),
+        c(25497297.8729693, 6672550.105803259)))));
+    locationDao.update(location);
+
+    Application application = replaceApplication();
+    Location replacing = locationDao.findByApplicationId(application.getId()).get(0);
+    Location original = locationDao.findByApplicationId(originalApplication.getId()).get(0);
+    assertEquals(original.getArea(), replacing.getArea());
+    assertEquals(original.getGeometry(), replacing.getGeometry());
+  }
+
+  @Test
   public void shouldCopyTags() {
     insertTag();
     Application application = replaceApplication();

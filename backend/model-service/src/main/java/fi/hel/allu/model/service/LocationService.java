@@ -46,7 +46,8 @@ public class LocationService {
   @Transactional
   public List<Location> insert(List<Location> locations, int userId) {
     List<Location> newLocations = new ArrayList<>();
-    locations.forEach(l -> newLocations.add(locationDao.insert(l)));
+    locations.forEach(l -> newLocations.add(
+        l.getCopySourceLocationId() != null ? locationDao.insertCopy(l) : locationDao.insert(l)));
     int applicationId = getApplicationId(newLocations);
     Application application = findApplication(applicationId);
     assignOwner(application, newLocations, userId);

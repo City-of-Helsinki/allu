@@ -33,6 +33,7 @@ import java.time.ZonedDateTime;
 import java.util.*;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
+import java.util.function.IntConsumer;
 import java.util.stream.Collectors;
 
 import static com.querydsl.core.types.Projections.bean;
@@ -228,6 +229,30 @@ public class LocationDao {
     @Transactional
     public Location insert(Location locationData) {
         transformCoordinates(locationData, Constants.ALLU_DEFAULT_SRID);
+        return insertLocationRow(locationData, id -> setGeometry(id, locationData.getGeometry()));
+    }
+
+    /**
+     * Inserts a location as a verbatim copy of an already-persisted source location (identified by
+     * {@link Location#getCopySourceLocationId()}), without recomputing geometry cleanup or derived
+     * values (area, city district). Used when copying locations during application replacement, to
+     * avoid floating-point drift introduced by PostGIS geometry recompute (ST_MakeValid /
+     * ST_RemoveRepeatedPoints / ST_Area).
+     */
+    @Transactional
+    public Location insertCopy(Location locationData) {
+        Integer sourceLocationId = locationData.getCopySourceLocationId();
+        if (sourceLocationId == null) {
+            throw new IllegalArgumentException("insertCopy requires copySourceLocationId to be set");
+        }
+        return insertLocationRow(locationData, id -> copyGeometryVerbatim(sourceLocationId, id));
+    }
+
+    /**
+     * Shared location-row insert logic for both {@link #insert(Location)} and
+     * {@link #insertCopy(Location)}; only the geometry persistence strategy differs between them.
+     */
+    private Location insertLocationRow(Location locationData, IntConsumer persistGeometry) {
         locationData.setId(null);
         Integer maxLocationKey = queryFactory.select(SQLExpressions.max(location.locationKey)).from(location)
                 .where(location.applicationId.eq(locationData.getApplicationId())).fetchOne();
@@ -239,10 +264,22 @@ public class LocationDao {
         if (id == null) {
             throw new QueryException("location.insert.failed");
         }
-        setGeometry(id, locationData.getGeometry());
+        persistGeometry.accept(id);
         setFixedLocationIds(id, locationData.getFixedLocationIds());
         updateApplicationDate(locationData.getApplicationId());
-        return findById(id).get();
+        return findLocations(location.id.eq(id)).stream().findFirst()
+          .orElseThrow(() -> new QueryException("location.insert.failed"));
+    }
+
+    private void copyGeometryVerbatim(int sourceLocationId, int targetLocationId) {
+        // Copied at the SQL level (INSERT ... SELECT) rather than fetching the geometry into a
+        // Java object and reinserting it, to avoid floating-point drift from an extra
+        // serialize/deserialize round-trip of the geometry value.
+        queryFactory.insert(locationGeometry)
+                .columns(locationGeometry.locationId, locationGeometry.geometry)
+                .select(queryFactory.select(Expressions.constant(targetLocationId), locationGeometry.geometry)
+                                .from(locationGeometry).where(locationGeometry.locationId.eq(sourceLocationId)))
+                .execute();
     }
 
     @Transactional(readOnly = true)
