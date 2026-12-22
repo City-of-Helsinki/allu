@@ -206,6 +206,7 @@ public class ApplicationReplacementService {
   }
 
   private void clearIds(Location location) {
+    location.setCopySourceLocationId(location.getId());
     location.setId(null);
     location.setApplicationId(null);
   }

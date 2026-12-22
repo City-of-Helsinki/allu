@@ -16,6 +16,7 @@ public class Location extends AbstractLocation implements PostalAddressItem, Loc
   private Integer cityDistrictId;
   private Integer cityDistrictIdOverride;
   private String paymentTariffOverride;
+  private Integer copySourceLocationId;
 
   public Location() {
   }
@@ -182,6 +183,24 @@ public class Location extends AbstractLocation implements PostalAddressItem, Loc
       return paymentTariffOverride;
     }
     return getPaymentTariff();
+  }
+
+  /**
+   * Transient, in-memory-only marker: when non-null, holds the id of the location row this
+   * {@code Location} was copied from (e.g. during application replacement). It signals that this
+   * location's geometry/area/district must be persisted verbatim from the source location row,
+   * instead of being recomputed from {@link #getGeometry()}. Never persisted and never exposed in
+   * REST payloads.
+   *
+   * @return the source location id, or null if this location is not a verbatim copy
+   */
+  @JsonIgnore
+  public Integer getCopySourceLocationId() {
+    return copySourceLocationId;
+  }
+
+  public void setCopySourceLocationId(Integer copySourceLocationId) {
+    this.copySourceLocationId = copySourceLocationId;
   }
 
   /**
