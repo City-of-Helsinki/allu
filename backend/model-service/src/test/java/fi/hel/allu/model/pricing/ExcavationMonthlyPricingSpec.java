@@ -168,6 +168,73 @@ public class ExcavationMonthlyPricingSpec extends LocationBasedPricing {
         });
       });
 
+      context("operational condition before winter start", () -> {
+        beforeEach(() -> {
+          createApplication("2026-06-11", "2027-05-14", "2026-09-09");
+          periods = buildPeriods("2026-06-11", "2027-05-14", "2026-09-09");
+          exc = new ExcavationPricing(app, winterTimeService, pricingExplanator, pricingDao, periods);
+          exc.addLocationPrice(getLocation(1, 10.0, "2", app.getStartTime(), app.getEndTime()),
+              app.getStartTime());
+        });
+
+        it("charges area usage fee only until winter start", () -> {
+          List<ChargeBasisEntry> areaFees = areaFeeEntries();
+          assertEquals(6, areaFees.size());
+          assertEquals("Alueenkäyttömaksu (11.6.2026-30.6.2026)", areaFees.get(0).getText());
+          assertEquals("Alueenkäyttömaksu (1.11.2026-30.11.2026)",
+              areaFees.get(areaFees.size() - 1).getText());
+          assertEquals(173, areaFees.stream().mapToInt(e -> (int) e.getQuantity()).sum());
+        });
+
+        it("does not create duplicate area fee entries for any invoicing period", () -> {
+          List<ChargeBasisEntry> areaFees = areaFeeEntries();
+          assertEquals(areaFees.size(), areaFees.stream()
+              .map(ChargeBasisEntry::getInvoicingPeriodId).distinct().count());
+          assertTrue(areaFees.stream().noneMatch(e -> e.getTag().startsWith("EADFADD#")));
+        });
+
+        it("charges no area usage fee against the dedicated December period", () -> {
+          InvoicingPeriod dedicated = periodContaining("2026-12-11");
+          assertEquals(StatusType.FINISHED, dedicated.getInvoicableStatus());
+          assertTrue(areaFeeEntries().stream()
+              .noneMatch(e -> dedicated.getId().equals(e.getInvoicingPeriodId())));
+          ChargeBasisEntry additional = entryByTag("EAHFADD");
+          assertEquals(HANDLING_FEE_SECOND_PART, additional.getNetPrice());
+          assertEquals(dedicated.getId(), additional.getInvoicingPeriodId());
+        });
+      });
+
+      context("operational condition before winter start in following year", () -> {
+        beforeEach(() -> {
+          createApplication("2026-11-11", "2028-05-14", "2027-09-09");
+          periods = buildPeriods("2026-11-11", "2028-05-14", "2027-09-09");
+          exc = new ExcavationPricing(app, winterTimeService, pricingExplanator, pricingDao, periods);
+          exc.addLocationPrice(getLocation(1, 10.0, "2", app.getStartTime(), app.getEndTime()),
+              app.getStartTime());
+        });
+
+        it("charges area usage fee only until November 2027", () -> {
+          List<ChargeBasisEntry> areaFees = areaFeeEntries();
+          assertEquals(13, areaFees.size());
+          assertEquals("Alueenkäyttömaksu (11.11.2026-30.11.2026)", areaFees.get(0).getText());
+          assertEquals("Alueenkäyttömaksu (1.11.2027-30.11.2027)",
+              areaFees.get(areaFees.size() - 1).getText());
+          assertEquals(385, areaFees.stream().mapToInt(e -> (int) e.getQuantity()).sum());
+        });
+
+        it("does not create duplicate area fee entries or charge during winter", () -> {
+          List<ChargeBasisEntry> areaFees = areaFeeEntries();
+          assertEquals(areaFees.size(), areaFees.stream()
+              .map(ChargeBasisEntry::getInvoicingPeriodId).distinct().count());
+          assertTrue(areaFees.stream().noneMatch(e -> e.getTag().startsWith("EADFADD#")));
+        });
+
+        it("charges the second handling fee part on the period containing the six month date", () -> {
+          ChargeBasisEntry additional = entryByTag("EAHFADD");
+          assertEquals(periodContaining("2027-05-11").getId(), additional.getInvoicingPeriodId());
+        });
+      });
+
       context("work shorter than six months", () -> {
         beforeEach(() -> {
           createApplication("2026-04-01", "2026-07-31", null);

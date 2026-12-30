@@ -57,7 +57,7 @@ public final class ExcavationMonthlyPeriodCalculator {
    * @param applicationId       application id
    * @param start               application start time
    * @param end                 effective end time (work finished or application end time)
-   * @param winterTimeOperation operational condition date, or {@code null}
+   * @param winterTimeOperation winter work operational condition date, or {@code null}
    * @param winterTime          winter time settings of Allu
    * @param noAreaUsageFee      true when no area usage fee is charged for the application
    * @return periods ordered by start time
@@ -72,15 +72,16 @@ public final class ExcavationMonthlyPeriodCalculator {
   /**
    * Creates monthly periods for an excavation announcement.
    *
-   * <p>Charging never continues past the work finished date. When the operational condition date is
-   * before winter time start, the operational condition phase is normally charged until the day
-   * before winter time starts, but it is cut at the work finished date when the work was finished
-   * earlier.</p>
+   * <p>Charging never continues past the work finished date. When the winter work operational
+   * condition date is before winter time start, the operational condition phase is normally charged
+   * until the day before winter time starts, but it is cut at the work finished date when the work
+   * was finished earlier. The work finished phase starts only after the winter time period
+   * following the operational condition date has ended, leaving the winter time uncharged.</p>
    *
    * @param applicationId       application id
    * @param start               application start time
    * @param end                 application end time
-   * @param winterTimeOperation operational condition date, or {@code null}
+   * @param winterTimeOperation winter work operational condition date, or {@code null}
    * @param workFinished        work finished date, or {@code null} when the work is not finished
    * @param winterTime          winter time settings of Allu
    * @param noAreaUsageFee      true when no area usage fee is charged for the application
@@ -113,10 +114,12 @@ public final class ExcavationMonthlyPeriodCalculator {
       areaUsageFeePeriods.addAll(calculateDates(applicationId, startDate, operationalConditionEnd,
           StatusType.OPERATIONAL_CONDITION));
 
-      // Work finished phase starts on the day after winter time ends (or the day after the
-      // operational condition date when that date is in summer), leaving an uncharged gap when the
-      // operational condition date falls within winter time.
-      LocalDate workFinishedStart = maxDate(getWorkFinishedStartDate(winterTimeOperation, winterTime), startDate);
+      // Work finished phase starts on the day after the winter time period following the
+      // operational condition date, leaving the winter time between the phases uncharged. This
+      // applies both when the operational condition date falls within winter time and when it is
+      // before winter time start (possibly in a later year).
+      LocalDate workFinishedStart = toDate(
+          getWorkFinishedStartDate(start, winterTimeOperation, winterTime));
       areaUsageFeePeriods.addAll(calculateDates(applicationId, workFinishedStart, chargeEndDate, StatusType.FINISHED));
     }
     areaUsageFeePeriods.sort(Comparator.comparing(InvoicingPeriod::getStartTime));
@@ -131,25 +134,6 @@ public final class ExcavationMonthlyPeriodCalculator {
       return result;
     }
     return handlingFeePeriods(applicationId, startDate, chargeEndDate, result);
-  }
-
-  /**
-   * Returns the first day of the work finished phase.
-   *
-   * <p>Normally the work finished phase starts on the day after winter time ends. When the
-   * operational condition date is before winter time start, the work finished phase starts on the
-   * day after the operational condition date.</p>
-   */
-  public static ZonedDateTime getWorkFinishedStart(ZonedDateTime winterTimeOperation, AnnualTimePeriod winterTime) {
-    if (winterTimeOperation == null) {
-      return null;
-    }
-    if (!winterTime.isInAnnualPeriod(winterTimeOperation)) {
-      return winterTimeOperation.plusDays(1);
-    }
-    return winterTime.getAnnualPeriodEnd(winterTimeOperation)
-        .plusDays(1)
-        .atStartOfDay(TimeUtil.HelsinkiZoneId);
   }
 
   /**
@@ -197,19 +181,24 @@ public final class ExcavationMonthlyPeriodCalculator {
   /**
    * Returns the first day of the work finished phase.
    *
-   * <p>If the operational condition date falls within the winter annual period, the work finished
-   * phase starts the day after winter time ends, leaving the days between the operational condition
-   * date and winter time end uncharged. Otherwise it starts the day after the operational condition
-   * date.</p>
+   * <p>The work finished phase starts the day after the winter time period following the winter
+   * work operational condition date, leaving the days between the operational condition phase and
+   * winter time end uncharged. This applies both when the operational condition date falls within
+   * the winter annual period and when it is before winter time start. The result is clamped to the
+   * application start time.</p>
    */
-  public static ZonedDateTime getWorkFinishedStart(ZonedDateTime start, ZonedDateTime winterTimeOperation,
-      AnnualTimePeriod winterTime) {
-    if (winterTimeOperation == null) {
+  public static ZonedDateTime getWorkFinishedStartDate(ZonedDateTime applicationStartTime,
+      ZonedDateTime winterWorkOperationalConditionDate, AnnualTimePeriod winterTime) {
+    if (winterWorkOperationalConditionDate == null) {
       return null;
     }
-    ZonedDateTime workFinishedStart =
-        getWorkFinishedStartDate(winterTimeOperation, winterTime).atStartOfDay(TimeUtil.HelsinkiZoneId);
-    return toDate(workFinishedStart).isBefore(toDate(start)) ? start : workFinishedStart;
+    ZonedDateTime workFinishedStart = winterTime
+        .getAnnualPeriodEnd(winterWorkOperationalConditionDate)
+        .plusDays(1)
+        .atStartOfDay(TimeUtil.HelsinkiZoneId);
+    return toDate(workFinishedStart).isBefore(toDate(applicationStartTime))
+        ? applicationStartTime
+        : workFinishedStart;
   }
 
   /**
@@ -363,14 +352,6 @@ public final class ExcavationMonthlyPeriodCalculator {
       return toDate(winterTimeOperation);
     }
     return winterTime.getAnnualPeriodStart(winterTimeOperation).minusDays(1);
-  }
-
-  private static LocalDate getWorkFinishedStartDate(ZonedDateTime winterTimeOperation,
-      AnnualTimePeriod winterTime) {
-    if (!winterTime.isInAnnualPeriod(winterTimeOperation)) {
-      return toDate(winterTimeOperation).plusDays(1);
-    }
-    return winterTime.getAnnualPeriodEnd(winterTimeOperation).plusDays(1);
   }
 
   private static LocalDate minDate(LocalDate first, LocalDate second) {

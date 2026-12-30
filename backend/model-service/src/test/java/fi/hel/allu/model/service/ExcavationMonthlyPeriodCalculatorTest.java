@@ -145,17 +145,25 @@ public class ExcavationMonthlyPeriodCalculatorTest {
   public void shouldEndOperationalConditionBeforeWinterStartWhenOperationalConditionInSummer() {
     List<InvoicingPeriod> periods = calculateForExcavation("2026-03-01", "2027-06-06", "2026-10-15");
 
-    // Operational condition charged until the day before winter time start
+    // Operational condition charged until the day before winter time start. Work finished phase
+    // starts only after the winter time period following the operational condition date ends.
+    assertEquals(11, periods.size());
+    assertStatuses(periods,
+        StatusType.OPERATIONAL_CONDITION,
+        StatusType.OPERATIONAL_CONDITION,
+        StatusType.OPERATIONAL_CONDITION,
+        StatusType.OPERATIONAL_CONDITION,
+        StatusType.OPERATIONAL_CONDITION,
+        StatusType.OPERATIONAL_CONDITION,
+        StatusType.OPERATIONAL_CONDITION,
+        StatusType.OPERATIONAL_CONDITION,
+        StatusType.OPERATIONAL_CONDITION,
+        StatusType.FINISHED,
+        StatusType.FINISHED);
     assertPeriod(periods.get(0), "2026-03-01", "2026-03-31");
-    assertEquals(9, periods.stream()
-        .filter(period -> period.getInvoicableStatus() == StatusType.OPERATIONAL_CONDITION).count());
     assertPeriod(periods.get(8), "2026-11-01", "2026-11-30");
-    // Work finished phase charged from the day after the operational condition date
-    Optional<InvoicingPeriod> workFinishedInOctober = periods.stream()
-        .filter(period -> toDate(period.getStartTime()).equals(LocalDate.parse("2026-12-01")))
-        .findFirst();
-    assertTrue("Periods: " + describe(periods), workFinishedInOctober.isPresent());
-    assertEquals(StatusType.FINISHED, workFinishedInOctober.get().getInvoicableStatus());
+    assertPeriod(periods.get(9), "2027-05-15", "2027-05-31");
+    assertPeriod(periods.get(10), "2027-06-01", "2027-06-06");
     assertNotOverlapping(periods);
   }
 
@@ -244,21 +252,67 @@ public class ExcavationMonthlyPeriodCalculatorTest {
   }
 
   @Test
-  public void shouldKeepBothPhasesInSameMonthWhenOperationalConditionInAutumn() {
+  public void shouldNotCreateWorkFinishedPeriodsBeforeWinterEndWhenOperationalConditionInAutumn() {
     // Operational condition on 15.10. is before winter start, so the operational condition phase is
-    // charged until 30.11. The work finished phase starts on 16.10. but overlaps the operational
-    // condition period covering the whole of October, so that period wins and only the uncovered
-    // December remains for the work finished phase.
+    // charged until 30.11. The work finished phase starts only after winter time ends, which is
+    // after the application end date, so December remains uncharged.
     List<InvoicingPeriod> periods = calculateForExcavation("2026-10-01", "2026-12-31", "2026-10-15");
 
+    assertEquals(2, periods.size());
+    assertStatuses(periods,
+        StatusType.OPERATIONAL_CONDITION,
+        StatusType.OPERATIONAL_CONDITION);
+    assertPeriod(periods.get(0), "2026-10-01", "2026-10-31");
+    assertPeriod(periods.get(1), "2026-11-01", "2026-11-30");
+    assertNotOverlapping(periods);
+  }
+
+  @Test
+  public void shouldNotChargeAreaUsageFeeDuringWinterAfterOperationalConditionBeforeWinterStart() {
+    List<InvoicingPeriod> periods = calculateForExcavation("2026-06-11", "2027-05-14", "2026-09-09");
+
+    assertEquals(7, periods.size());
     assertStatuses(periods,
         StatusType.OPERATIONAL_CONDITION,
         StatusType.OPERATIONAL_CONDITION,
+        StatusType.OPERATIONAL_CONDITION,
+        StatusType.OPERATIONAL_CONDITION,
+        StatusType.OPERATIONAL_CONDITION,
+        StatusType.OPERATIONAL_CONDITION,
         StatusType.FINISHED);
-    assertPeriod(periods.get(0), "2026-10-01", "2026-10-31");
-    assertPeriod(periods.get(1), "2026-11-01", "2026-11-30");
-    assertPeriod(periods.get(2), "2026-12-01", "2026-12-31");
+    assertPeriod(periods.get(0), "2026-06-11", "2026-06-30");
+    assertPeriod(periods.get(5), "2026-11-01", "2026-11-30");
+    // Dedicated period for the second handling fee part, no area usage fee
+    assertPeriod(periods.get(6), "2026-12-01", "2026-12-31");
     assertNotOverlapping(periods);
+  }
+
+  @Test
+  public void shouldCutBillingAtWinterStartAfterOperationalConditionInFollowingYear() {
+    List<InvoicingPeriod> periods = calculateForExcavation("2026-11-11", "2028-05-14", "2027-09-09");
+
+    assertEquals(13, periods.size());
+    periods.forEach(period -> assertEquals(StatusType.OPERATIONAL_CONDITION, period.getInvoicableStatus()));
+    assertPeriod(periods.get(0), "2026-11-11", "2026-11-30");
+    assertPeriod(periods.get(12), "2027-11-01", "2027-11-30");
+    assertNotOverlapping(periods);
+  }
+
+  @Test
+  public void shouldStartWorkFinishedPhaseAfterWinterFollowingOperationalConditionDate() {
+    assertEquals(date("2027-05-15"),
+        ExcavationMonthlyPeriodCalculator.getWorkFinishedStartDate(date("2026-06-11"), date("2026-09-09"),
+            WINTER_TIME));
+    assertEquals(date("2028-05-15"),
+        ExcavationMonthlyPeriodCalculator.getWorkFinishedStartDate(date("2026-11-11"), date("2027-09-09"),
+            WINTER_TIME));
+  }
+
+  @Test
+  public void shouldClampWorkFinishedPhaseStartToApplicationStart() {
+    assertEquals(date("2027-06-01"),
+        ExcavationMonthlyPeriodCalculator.getWorkFinishedStartDate(date("2027-06-01"), date("2027-02-02"),
+            WINTER_TIME));
   }
 
   @Test

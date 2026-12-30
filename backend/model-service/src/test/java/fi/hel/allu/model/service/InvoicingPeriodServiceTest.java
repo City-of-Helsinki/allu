@@ -344,6 +344,45 @@ public class InvoicingPeriodServiceTest {
     assertPeriod(inserted.get(1), "2026-10-01", "2026-10-31", StatusType.FINISHED);
   }
 
+  // --- Non-excavation applications ---
+
+  @Test
+  public void shouldNotTouchAreaRentalPeriodsWhenSettingExcavationAnnouncementPeriods() {
+    Application application = areaRental("2026-01-01", "2026-06-30");
+    mockApplication(application);
+    mockExistingPeriods(List.of(
+        datedPeriod("2026-01-01", "2026-03-31", null),
+        datedPeriod("2026-04-01", "2026-06-30", null)));
+
+    invoicingPeriodService.setExcavationAnnouncementPeriods(APPLICATION_ID);
+
+    verifyNoInteractions(invoicingPeriodDao, chargeBasisDao, winterTimeService, eventPublisher);
+  }
+
+  @Test
+  public void shouldNotTouchClosedAreaRentalPeriodWhenSettingExcavationAnnouncementPeriods() {
+    Application application = areaRental("2026-01-01", "2026-06-30");
+    mockApplication(application);
+    InvoicingPeriod closedPeriod = datedPeriod("2026-01-01", "2026-03-31", null);
+    closedPeriod.setClosed(true);
+    mockExistingPeriods(List.of(closedPeriod));
+
+    invoicingPeriodService.setExcavationAnnouncementPeriods(APPLICATION_ID);
+
+    verifyNoInteractions(invoicingPeriodDao, chargeBasisDao, winterTimeService, eventPublisher);
+  }
+
+  @Test
+  public void shouldNotCreateExcavationPeriodForAreaRentalWithoutPeriods() {
+    Application application = areaRental("2026-01-01", "2026-06-30");
+    mockApplication(application);
+    mockExistingPeriods(List.of());
+
+    invoicingPeriodService.setExcavationAnnouncementPeriods(APPLICATION_ID);
+
+    verifyNoInteractions(invoicingPeriodDao, chargeBasisDao, winterTimeService, eventPublisher);
+  }
+
   // --- Final period helpers ---
 
   @Test
@@ -398,6 +437,15 @@ public class InvoicingPeriodServiceTest {
   }
 
   // --- Helpers ---
+
+  private Application areaRental(String start, String end) {
+    Application application = new Application();
+    application.setId(APPLICATION_ID);
+    application.setType(ApplicationType.AREA_RENTAL);
+    application.setStartTime(date(start));
+    application.setEndTime(date(end));
+    return application;
+  }
 
   private Application excavationAnnouncement(String start, String end, String operationalCondition) {
     Application application = new Application();

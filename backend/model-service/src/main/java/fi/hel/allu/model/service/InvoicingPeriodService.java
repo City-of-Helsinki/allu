@@ -204,6 +204,9 @@ public class InvoicingPeriodService {
   @Transactional
   public void setExcavationAnnouncementPeriods(Integer applicationId) {
     Application application = applicationDao.findById(applicationId);
+    if (application.getType() != ApplicationType.EXCAVATION_ANNOUNCEMENT) {
+      return;
+    }
     List<InvoicingPeriod> currentPeriods = findForApplicationId(applicationId);
     if (usesMonthlyPeriods(application, currentPeriods)) {
       setMonthlyExcavationPeriods(application, currentPeriods);
